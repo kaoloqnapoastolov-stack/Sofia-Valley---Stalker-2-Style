@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>СОФИЙСКА ЗОНА | SOFIA EXCLUSION ZONE — PDA v4.5</title>
+
+    <!-- Tactical Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Leaflet 1.9.4 CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <style>
+        :root {
+            --pda-bg: #121310;
+            --pda-panel: rgba(18, 20, 16, 0.94);
+            --pda-border: #3a3d31;
+            --pda-amber: #f59e0b;
+            --pda-text: #e6e2d3;
+            --pda-muted: #98937f;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--pda-bg);
+            color: var(--pda-text);
+            font-family: 'Oswald', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+        }
+
+        .font-mono-tech {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Map container & S.T.A.L.K.E.R. 2 tactical filter */
+        #map {
+            width: 100%;
+            height: 100%;
+            background-color: #121310;
+            z-index: 1;
+        }
+
+        .leaflet-tile-pane {
+            filter: grayscale(65%) sepia(30%) hue-rotate(25deg) brightness(0.62) contrast(1.18);
+        }
+
+        /* Custom Leaflet Popups */
+        .leaflet-popup-content-wrapper {
+            background: rgba(16, 18, 14, 0.96) !important;
+            color: #e6e2d3 !important;
+            border: 1px solid #4c5141 !important;
+            border-radius: 6px !important;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85) !important;
+            padding: 0 !important;
+        }
+
+        .leaflet-popup-content {
+            margin: 0 !important;
+            min-width: 240px;
+            max-width: 300px;
+        }
+
+        .leaflet-popup-tip {
+            background: rgba(16, 18, 14, 0.96) !important;
+            border: 1px solid #4c5141 !important;
+        }
+
+        .leaflet-popup-close-button {
+            color: #98937f !important;
+            font-size: 18px !important;
+            padding: 4px 8px !important;
+        }
+        .leaflet-popup-close-button:hover {
+            color: #f59e0b !important;
+        }
+
+        .leaflet-tooltip {
+            background: rgba(14, 16, 12, 0.92) !important;
+            color: #e6e2d3 !important;
+            border: 1px solid #4c5141 !important;
+            border-radius: 4px !important;
+            font-family: 'Share Tech Mono', monospace !important;
+            font-size: 11px !important;
+            padding: 3px 7px !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7) !important;
+        }
+        .leaflet-tooltip-top::before {
+            border-top-color: #4c5141 !important;
+        }
+
+        /* Pulsing Animations */
+        @keyframes pulseAmber {
+            0%, 100% { box-shadow: 0 0 8px rgba(245, 158, 11, 0.45); }
+            50% { box-shadow: 0 0 22px rgba(245, 158, 11, 0.95); }
+        }
+        @keyframes pulseRed {
+            0%, 100% { box-shadow: 0 0 8px rgba(239, 68, 68, 0.45); }
+            50% { box-shadow: 0 0 22px rgba(239, 68, 68, 0.95); }
+        }
+        @keyframes pulsePurple {
+            0%, 100% { box-shadow: 0 0 8px rgba(168, 85, 247, 0.45); }
+            50% { box-shadow: 0 0 24px rgba(168, 85, 247, 0.95); }
+        }
+        @keyframes pulseArmy {
+            0%, 100% { box-shadow: 0 0 8px rgba(248, 250, 252, 0.45); }
+            50% { box-shadow: 0 0 22px rgba(248, 250, 252, 0.98); }
+        }
+        @keyframes pulseLime {
+            0%, 100% { box-shadow: 0 0 8px rgba(132, 204, 22, 0.45); }
+            50% { box-shadow: 0 0 20px rgba(132, 204, 22, 0.9); }
+        }
+
+        .pda-marker-box {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            background: rgba(16, 18, 14, 0.92);
+            border: 2px solid #f59e0b;
+            transition: transform 0.15s ease;
+        }
+        .pda-marker-box:hover {
+            transform: scale(1.12);
+        }
+        .pulse-amber { animation: pulseAmber 2.2s infinite; }
+        .pulse-red { animation: pulseRed 2.0s infinite; }
+        .pulse-purple { animation: pulsePurple 2.1s infinite; }
+        .pulse-army { animation: pulseArmy 2.2s infinite; }
+        .pulse-lime { animation: pulseLime 2.3s infinite; }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #141612;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3a3d31;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f59e0b;
+        }
+
+        /* Subtle CRT scanline overlay */
+        .scanlines {
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 2px,
+                rgba(0, 0, 0, 0.08) 3px
+            );
+        }
+
+        /* Active tab underline */
+        .pda-tab.active {
+            color: #f59e0b;
+            border-bottom: 2px solid #f59e0b;
+            background: rgba(245, 158, 11, 0.08);
+        }
+
+        /* Leaflet zoom control dark theme */
+        .leaflet-control-zoom a {
+            background-color: rgba(18, 20, 16, 0.92) !important;
+            color: #e6e2d3 !important;
+            border-color: #3a3d31 !important;
+        }
+        .leaflet-control-zoom a:hover {
+            background-color: #272a22 !important;
+            color: #f59e0b !important;
+        }
+        .leaflet-control-attribution {
+            background: rgba(14, 16, 12, 0.72) !important;
+            color: #7e7a67 !important;
+            font-size: 9px !important;
+        }
+        .leaflet-control-attribution a {
+            color: #a39d85 !important;
+        }
+
+        /* Drawer transition */
+        #bottomDrawer {
+            transition: height 0.25s ease;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+    <!-- TOP PDA NAVIGATION BAR -->
+    <header class="h-12 shrink-0 bg-[#141612] border-b border-[#3a3d31] flex items-center justify-between px-3 z-50">
+        <!-- Left: Sidebar Toggle & Brand -->
+        <div class="flex items-center gap-3 min-w-0">
+            <button id="toggleSidebarBtn" type="button" class="p-1.5 rounded bg-[#1d201a] border border-[#3a3d31] hover:border-[#f59e0b] text-[#e6e2d3] transition" title="Toggle Panel">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#22c55e] shadow-[0_0_8px_#22c55e] shrink-0"></span>
+                <span id="ui-brand-title" class="text-base sm:text-lg font-bold tracking-wider uppercase text-[#f59e0b] truncate">СОФИЙСКА ЗОНА</span>
+                <span class="hidden md:inline-block font-mono-tech text-[10px] text-[#98937f] border-l border-[#3a3d31] pl-2.5">
+                    SOF-WGS84 • PDA v4.5
+                </span>
+            </div>
+        </div>
+
+        <!-- Center: PDA Tabs -->
+        <nav class="flex items-center h-full">
+            <button type="button" data-tab="map" class="pda-tab active h-full px-3 sm:px-5 text-xs sm:text-sm font-semibold tracking-widest uppercase border-b-2 border-transparent text-[#c9c3af] hover:text-[#f59e0b] transition">
+                <span id="tab-lbl-map">КАРТА</span>
+            </button>
+            <button type="button" data-tab="factions" class="pda-tab h-full px-3 sm:px-5 text-xs sm:text-sm font-semibold tracking-widest uppercase border-b-2 border-transparent text-[#c9c3af] hover:text-[#f59e0b] transition">
+                <span id="tab-lbl-factions">ФРАКЦИИ</span>
+            </button>
+            <button type="button" data-tab="journal" class="pda-tab h-full px-3 sm:px-5 text-xs sm:text-sm font-semibold tracking-widest uppercase border-b-2 border-transparent text-[#c9c3af] hover:text-[#f59e0b] transition">
+                <span id="tab-lbl-journal">ДНЕВНИК</span>
+            </button>
+        </nav>
+
+        <!-- Right: Language Switch -->
+        <div class="flex items-center bg-[#1b1d18] border border-[#3a3d31] rounded overflow-hidden shrink-0">
+            <button id="lang-bg" type="button" class="px-2.5 py-1 text-[11px] font-mono-tech font-bold bg-[#f59e0b] text-[#121310] transition">BG</button>
+            <button id="lang-en" type="button" class="px-2.5 py-1 text-[11px] font-mono-tech font-bold text-[#c9c3af] hover:text-white transition">EN-US</button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="relative flex flex-1 overflow-hidden">
+
+        <!-- LEFT COLLAPSIBLE SIDEBAR -->
+        <aside id="sidebar" class="w-72 sm:w-80 shrink-0 bg-[#141612]/95 border-r border-[#3a3d31] flex flex-col z-40 overflow-y-auto transition-all duration-200 absolute md:relative inset-y-0 left-0">
+            <!-- Download Map Button -->
+            <div class="p-3 border-b border-[#3a3d31]">
+                <button id="downloadMapBtn" type="button" class="w-full py-2.5 px-3 rounded bg-[#f59e0b] hover:bg-[#d97706] text-[#121310] font-bold text-xs sm:text-sm tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg transition">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    <span id="ui-download-btn">ИЗТЕГЛИ КАРТАТА (HTML)</span>
+                </button>
+            </div>
+
+            <!-- Layer Toggles -->
+            <div class="p-3 border-b border-[#3a3d31] space-y-2">
+                <div id="ui-layers-title" class="text-[11px] font-mono-tech uppercase tracking-widest text-[#98937f] mb-1">СЛОЕВЕ НА КАРТАТА</div>
+
+                <label class="flex items-center justify-between gap-2 cursor-pointer p-1.5 rounded bg-[#1b1d18] border border-[#2f3328] hover:border-[#4c5141] text-xs">
+                    <span class="flex items-center gap-2">
+                        <input id="toggleDistricts" type="checkbox" checked class="accent-[#f59e0b] w-3.5 h-3.5">
+                        <span id="lbl-districts">Райони (24)</span>
+                    </span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#f59e0b]"></span>
+                </label>
+
+                <label class="flex items-center justify-between gap-2 cursor-pointer p-1.5 rounded bg-[#1b1d18] border border-[#2f3328] hover:border-[#4c5141] text-xs">
+                    <span class="flex items-center gap-2">
+                        <input id="toggleLandmarks" type="checkbox" checked class="accent-[#38bdf8] w-3.5 h-3.5">
+                        <span id="lbl-landmarks">Ключови обекти</span>
+                    </span>
+                    <span class="w-2.5 h-2.5 rounded-sm bg-[#38bdf8]"></span>
+                </label>
+
+                <label class="flex items-center justify-between gap-2 cursor-pointer p-1.5 rounded bg-[#1b1d18] border border-[#2f3328] hover:border-[#4c5141] text-xs">
+                    <span class="flex items-center gap-2">
+                        <input id="toggleLabs" type="checkbox" checked class="accent-[#ef4444] w-3.5 h-3.5">
+                        <span id="lbl-labs">Тайни лаборатории / Бази</span>
+                    </span>
+                    <span class="w-2.5 h-2.5 rounded-sm bg-[#ef4444]"></span>
+                </label>
+
+                <label class="flex items-center justify-between gap-2 cursor-pointer p-1.5 rounded bg-[#1b1d18] border border-[#2f3328] hover:border-[#4c5141] text-xs">
+                    <span class="flex items-center gap-2">
+                        <input id="toggleAnomalies" type="checkbox" checked class="accent-[#a855f7] w-3.5 h-3.5">
+                        <span id="lbl-anomalies">Аномални зони</span>
+                    </span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#a855f7]"></span>
+                </label>
+
+                <label class="flex items-center justify-between gap-2 cursor-pointer p-1.5 rounded bg-[#1b1d18] border border-[#2f3328] hover:border-[#4c5141] text-xs">
+                    <span class="flex items-center gap-2">
+                        <input id="toggleMetro" type="checkbox" checked class="accent-[#10b981] w-3.5 h-3.5">
+                        <span id="lbl-metro">Метролинии (M1–M4)</span>
+                    </span>
+                    <span class="w-2.5 h-1 rounded bg-[#10b981]"></span>
+                </label>
+
+                <label class="flex items-center justify-between gap-2 cursor-pointer p-1.5 rounded bg-[#1b1d18] border border-[#2f3328] hover:border-[#4c5141] text-xs ml-3">
+                    <span class="flex items-center gap-2">
+                        <input id="toggleMetroStations" type="checkbox" checked class="accent-[#f8fafc] w-3.5 h-3.5">
+                        <span id="lbl-metro-stations">Метростанции (47)</span>
+                    </span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#ef4444] border border-white"></span>
+                </label>
+            </div>
+
+            <!-- Faction Filter Buttons -->
+            <div class="p-3 flex-1 space-y-1.5">
+                <div id="ui-faction-filter-title" class="text-[11px] font-mono-tech uppercase tracking-widest text-[#98937f] mb-1.5">ФИЛТЪР ПО ФРАКЦИЯ</div>
+                <div id="factionFilterList" class="space-y-1.5"></div>
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-3 border-t border-[#3a3d31] font-mono-tech text-[10px] text-[#7e7a67] flex items-center justify-between">
+                <span>v4.5 • Esri Imagery</span>
+                <span>BG / EN-US</span>
+            </div>
+        </aside>
+
+        <!-- RIGHT MAIN VIEWPORT -->
+        <main class="relative flex-1 flex flex-col overflow-hidden">
+
+            <!-- MAP VIEW -->
+            <div id="view-map" class="relative flex-1 w-full h-full">
+                <div id="map"></div>
+                <div class="scanlines absolute inset-0 z-10"></div>
+
+                <!-- Error banner if Leaflet fails to load -->
+                <div id="mapErrorBanner" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-[#121310]/95 p-6 text-center">
+                    <div class="max-w-md p-5 rounded-lg border border-red-500/60 bg-[#1a1615] space-y-2">
+                        <div class="text-red-400 font-bold tracking-wider uppercase text-lg">PDA SIGNAL ERROR</div>
+                        <p id="mapErrorText" class="text-xs font-mono-tech text-[#e6e2d3]"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FACTIONS VIEW -->
+            <div id="view-factions" class="hidden flex-1 overflow-y-auto bg-[#121310] p-4 sm:p-6">
+                <div class="max-w-5xl mx-auto space-y-4">
+                    <div class="border-b border-[#3a3d31] pb-3">
+                        <h2 id="ui-factions-heading" class="text-2xl font-bold tracking-wider uppercase text-[#f59e0b]">ФРАКЦИИ В СОФИЙСКАТА ЗОНА</h2>
+                        <p id="ui-factions-sub" class="text-xs font-mono-tech text-[#98937f]">ТАКТИЧЕСКО РАЗПРЕДЕЛЕНИЕ НА СИЛИТЕ, ЩАБОВЕ И КОНТРОЛИРАНИ СЕКТОРИ</p>
+                    </div>
+                    <div id="factionsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+            </div>
+
+            <!-- JOURNAL VIEW -->
+            <div id="view-journal" class="hidden flex-1 overflow-y-auto bg-[#121310] p-4 sm:p-6">
+                <div class="max-w-4xl mx-auto space-y-4">
+                    <div class="border-b border-[#3a3d31] pb-3">
+                        <h2 id="ui-journal-heading" class="text-2xl font-bold tracking-wider uppercase text-[#f59e0b]">ПОЛЕВИ ДНЕВНИК И ДОСИЕТА</h2>
+                        <p id="ui-journal-sub" class="text-xs font-mono-tech text-[#98937f]">СЕКРЕТНИ ЛАБОРАТОРИИ, ВОЕННИ ОБЕКТИ И АНОМАЛНИ ЗОНИ</p>
+                    </div>
+                    <div id="journalList" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- COLLAPSIBLE BOTTOM DRAWER (only visible on map tab) -->
+            <section id="bottomDrawer" class="shrink-0 bg-[#141612]/95 border-t border-[#3a3d31] z-30 flex flex-col" style="height: 36px;">
+                <button id="drawerToggleBtn" type="button" class="h-9 shrink-0 px-4 flex items-center justify-between text-xs font-mono-tech uppercase tracking-widest text-[#e6e2d3] hover:text-[#f59e0b] hover:bg-[#1d201a] transition">
+                    <span id="ui-drawer-title">КАТАЛОГ: 24 РАЙОНА, ОБЕКТИ, ЛАБОРАТОРИИ И МЕТРО</span>
+                    <span id="ui-drawer-caret" class="text-[#f59e0b] font-bold">▲ РАЗГЪНИ</span>
+                </button>
+                <div id="drawerBody" class="hidden flex-1 overflow-y-auto p-3 border-t border-[#2f3328]">
+                    <div id="drawerGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            'use strict';
+
+            // ---------------------------------------------------------
+            // SAFETY CHECK: VERIFY LEAFLET (L) IS LOADED
+            // ---------------------------------------------------------
+            var mapErrorBanner = document.getElementById('mapErrorBanner');
+            var mapErrorText = document.getElementById('mapErrorText');
+
+            if (typeof L === 'undefined') {
+                if (mapErrorBanner && mapErrorText) {
+                    mapErrorText.textContent = 'Leaflet 1.9.4 library failed to load from unpkg CDN. Check your internet connection and reload the page.';
+                    mapErrorBanner.classList.remove('hidden');
+                }
+                return;
+            }
+
+            // ---------------------------------------------------------
+            // STATE
+            // ---------------------------------------------------------
+            var currentLang = 'bg';
+            var currentTab = 'map';
+            var activeFactionFilter = 'all';
+            var drawerOpen = false;
+            var markerRegistry = {};
+
+            // ---------------------------------------------------------
+            // FACTIONS DATA (exact colors & HQs)
+            // ---------------------------------------------------------
+            var factions = [
+                {
+                    id: 'north',
+                    color: '#f59e0b',
+                    hqLat: 42.7358,
+                    hqLng: 23.4658,
+                    name_bg: 'Северният фланг',
+                    name_en: 'The Northern Flank',
+                    hq_bg: 'Челопечене',
+                    hq_en: 'Chelopechene',
+                    desc_bg: 'Най-малката фракция по население и територия, но „Кремиковци“ е тяхната сила. Охраняват северните подстъпи, държат карантинния кордон около Сеславци и извличат редки артефакти от доменните аномалии, индустриален титан и тежка екипировка, които търгуват срещу провизии и боеприпаси.',
+                    desc_en: 'Smallest by population and territory, yet Kremikovtsi is their strength. They guard the northern approaches, hold the quarantine cordon around Seslavtsi, and harvest rare blast-furnace artifacts, industrial titanium, and heavy gear traded for rations and ammo.'
+                },
+                {
+                    id: 'east',
+                    color: '#22c55e',
+                    hqLat: 42.6634,
+                    hqLng: 23.3688,
+                    name_bg: 'Източната гвардия',
+                    name_en: 'The Eastern Guard',
+                    hq_bg: 'Sopharma Towers',
+                    hq_en: 'Sopharma Towers',
+                    desc_bg: 'Високотехнологична фракция, която контролира водоснабдяването в котловината от яз. Панчарево и източните помпени възли. Използват сателитни ретранслатори, дронове и филтрационни кули от корпоративната епоха, за да държат в зависимост останалите сектори.',
+                    desc_en: 'High-tech faction controlling the valley’s water supply from Pancharevo Lake and eastern pumping hubs. They leverage corporate-era satellites, drones, and filtration towers to keep neighboring sectors dependent.'
+                },
+                {
+                    id: 'dome',
+                    color: '#38bdf8',
+                    hqLat: 42.6851,
+                    hqLng: 23.3191,
+                    name_bg: 'Орден на Купола',
+                    name_en: 'Order of the Dome',
+                    hq_bg: 'НДК',
+                    hq_en: 'NDK',
+                    desc_bg: 'Мрежа от тайни агенти, информатори и скрито влияние с майсторска дипломация. Най-слаби като чиста военна мощ и ресурси, но с огромно население, готово да се впише във всяка схема, подлез или търговски маршрут.',
+                    desc_en: 'A web of spymasters, informants, and covert diplomacy. Weakest in raw military force and resources, yet backed by a massive population ready to slip into any scheme, underpass, or smuggling route.'
+                },
+                {
+                    id: 'iron',
+                    color: '#ef4444',
+                    hqLat: 42.7186,
+                    hqLng: 23.2556,
+                    name_bg: 'Железният котел',
+                    name_en: 'The Iron Boiler',
+                    hq_bg: 'ТЕЦ „Люлин“',
+                    hq_en: 'TPP Lyulin',
+                    desc_bg: 'Сурови и здрави работници, дисциплинирани и страховити в битка — най-здраво оборудвани от всички останали с втори по сила артефакти. Превърнали са топлоцентралите и депата в броня, носят ковани екзоскелети и държат западните коридори.',
+                    desc_en: 'Hardened laborers, disciplined and terrifying in combat — the heaviest-geared force in the Zone with the second-strongest artifacts. They turned power plants and depots into armor, wearing forged exoskeletons across the west.'
+                },
+                {
+                    id: 'army',
+                    color: '#f8fafc',
+                    hqLat: 42.5835,
+                    hqLng: 23.2795,
+                    name_bg: 'Армията',
+                    name_en: 'The Army',
+                    hq_bg: 'Военна база „Витоша-09“',
+                    hq_en: 'Military Base "Vitosha-09"',
+                    desc_bg: 'Надзорникът над долината — не позволява на субектите да излизат извън аномалното поле и се включва само при провокация. От „Витоша-09“ и „Копитото“ следят периметъра с артилерия и радиоелектронен контрол.',
+                    desc_en: 'Overseer of the valley — preventing subjects from leaving the anomaly field and intervening only under provocation. From Vitosha-09 and Kopitoto they monitor the rim with artillery and electronic surveillance.'
+                },
+                {
+                    id: 'neutral',
+                    color: '#a855f7',
+                    hqLat: 42.6581,
+                    hqLng: 23.4095,
+                    name_bg: 'Неутрална / Заразена',
+                    name_en: 'Neutral / Contaminated',
+                    hq_bg: 'ТЕЦ „Дружба“ – Димитър Миленков',
+                    hq_en: 'TPP Druzhba – Dimitar Milenkov',
+                    desc_bg: 'Силно заразени ничии зони с радиационни и биохазардни аномалии, извън постоянния контрол на фракциите.',
+                    desc_en: 'Heavily contaminated no-man’s zones filled with radioactive and biohazard anomalies outside permanent faction control.'
+                }
+            ];
+
+            var factionMap = {};
+            factions.forEach(function (f) { factionMap[f.id] = f; });
+
+            // ---------------------------------------------------------
+            // ALL 24 SOFIA DISTRICTS (administrative municipalities)
+            // ---------------------------------------------------------
+            var districts = [
+                { id: 'd_sredets', lat: 42.6919, lng: 23.3324, faction: 'dome', name_bg: 'р-н Средец', name_en: 'Sredets District', desc_bg: 'Исторически административен център и защитен периметър на Ордена на Купола.', desc_en: 'Historic administrative center and defended perimeter of the Order of the Dome.' },
+                { id: 'd_krasno_selo', lat: 42.6775, lng: 23.2830, faction: 'dome', name_bg: 'р-н Красно село', name_en: 'Krasno Selo District', desc_bg: 'Сектор със засилено пси-излъчване, в който се крие тайна лаборатория „Блок 1Б“.', desc_en: 'Sector with heightened psi-emissions concealing the secret "Block 1B" laboratory.' },
+                { id: 'd_vazrazhdane', lat: 42.7002, lng: 23.3068, faction: 'dome', name_bg: 'р-н Възраждане', name_en: 'Vazrazhdane District', desc_bg: 'Търговска буферна зона между владенията на Ордена и Железния котел.', desc_en: 'Trade buffer zone between Order and Iron Boiler territories.' },
+                { id: 'd_oborishte', lat: 42.6975, lng: 23.3442, faction: 'dome', name_bg: 'р-н Оборище', name_en: 'Oborishte District', desc_bg: 'Укрепени стари сгради, служещи за архиви и наблюдателници.', desc_en: 'Fortified older buildings serving as archives and observation posts.' },
+                { id: 'd_serdika', lat: 42.7128, lng: 23.3145, faction: 'iron', name_bg: 'р-н Сердика', name_en: 'Serdika District', desc_bg: 'Обхваща Централна ЖП гара и Софийския централен затвор в кв. Банишора.', desc_en: 'Encompasses Central Railway Station and Central Sofia Prison in Banishora.' },
+                { id: 'd_poduyane', lat: 42.7095, lng: 23.3685, faction: 'north', name_bg: 'р-н Подуяне', name_en: 'Poduyane District', desc_bg: 'Североизточен транспортен възел под наблюдението на Северния фланг.', desc_en: 'Northeastern transport hub under Northern Flank surveillance.' },
+                { id: 'd_slatina', lat: 42.6812, lng: 23.3765, faction: 'east', name_bg: 'р-н Слатина', name_en: 'Slatina District', desc_bg: 'Укрепен квартал, охраняващ подхода към летището.', desc_en: 'Fortified district guarding the approach to the airport.' },
+                { id: 'd_izgrev', lat: 42.6682, lng: 23.3562, faction: 'east', name_bg: 'р-н Изгрев', name_en: 'Izgrev District', desc_bg: 'Домакин на щаба на Източната гвардия в Sopharma Towers.', desc_en: 'Hosts the Eastern Guard headquarters at Sopharma Towers.' },
+                { id: 'd_lozenets', lat: 42.6710, lng: 23.3260, faction: 'dome', name_bg: 'р-н Лозенец', name_en: 'Lozenets District', desc_bg: 'Висока жилищна зона със снайперски позиции над южния център.', desc_en: 'Elevated residential area with sniper positions overlooking southern downtown.' },
+                { id: 'd_triaditsa', lat: 42.6695, lng: 23.3035, faction: 'dome', name_bg: 'р-н Триадица', name_en: 'Triaditsa District', desc_bg: 'Свързва НДК с южните подстъпи към Витоша.', desc_en: 'Connects NDK with the southern approaches to Vitosha.' },
+                { id: 'd_krasna_polyana', lat: 42.6982, lng: 23.2755, faction: 'iron', name_bg: 'р-н Красна поляна', name_en: 'Krasna Polyana District', desc_bg: 'Контролирани пропускателни пунктове на Железния котел.', desc_en: 'Checkpoints tightly held by The Iron Boiler.' },
+                { id: 'd_ilinden', lat: 42.7115, lng: 23.2932, faction: 'iron', name_bg: 'р-н Илинден', name_en: 'Ilinden District', desc_bg: 'Западен индустриално-жилищен пояс с подземен достъп до метрото.', desc_en: 'Western industrial-residential belt with underground metro access.' },
+                { id: 'd_nadezhda', lat: 42.7295, lng: 23.3015, faction: 'iron', name_bg: 'р-н Надежда', name_en: 'Nadezhda District', desc_bg: 'Северозападен гарнизонен сектор със силни патрули.', desc_en: 'Northwestern garrison sector with heavy patrols.' },
+                { id: 'd_iskar', lat: 42.6615, lng: 23.4045, faction: 'neutral', name_bg: 'р-н Искър', name_en: 'Iskar District', desc_bg: 'Частично погълнат от високо заразената аномална зона ТЕЦ „Дружба“ – Димитър Миленков.', desc_en: 'Partially engulfed by the heavily contaminated TPP Druzhba – Dimitar Milenkov anomaly zone.' },
+                { id: 'd_mladost', lat: 42.6465, lng: 23.3775, faction: 'east', name_bg: 'р-н Младост', name_en: 'Mladost District', desc_bg: 'Гъсто застроен бастион и логистична база на Източната гвардия.', desc_en: 'Dense bastion and logistics base for The Eastern Guard.' },
+                { id: 'd_studentski', lat: 42.6512, lng: 23.3445, faction: 'east', name_bg: 'р-н Студентски', name_en: 'Studentski District', desc_bg: 'Изолиран сектор за сталкерска търговия и научни екипи.', desc_en: 'Isolated sector for stalker trade and scientific teams.' },
+                { id: 'd_vitosha', lat: 42.6412, lng: 23.2752, faction: 'dome', name_bg: 'р-н Витоша', name_en: 'Vitosha District', desc_bg: 'Предпланинска зона с ограничен достъп към военните постове горе в планината.', desc_en: 'Foothill zone with restricted access toward the military posts higher up.' },
+                { id: 'd_ovcha_kupel', lat: 42.6815, lng: 23.2492, faction: 'iron', name_bg: 'р-н Овча купел', name_en: 'Ovcha Kupel District', desc_bg: 'Западен сектор по трасето на M3 към Горна баня.', desc_en: 'Western sector along the M3 line toward Gorna Banya.' },
+                { id: 'd_lyulin', lat: 42.7165, lng: 23.2452, faction: 'iron', name_bg: 'р-н Люлин', name_en: 'Lyulin District', desc_bg: 'Огромна бетонна крепост и сърцето на Железния котел край ТЕЦ „Люлин“.', desc_en: 'Massive concrete fortress and heart of The Iron Boiler near TPP Lyulin.' },
+                { id: 'd_vrabnitsa', lat: 42.7425, lng: 23.2815, faction: 'iron', name_bg: 'р-н Връбница', name_en: 'Vrabnitsa District', desc_bg: 'Северозападен периметър около Обеля и околовръстния път.', desc_en: 'Northwestern perimeter around Obelya and the ring road.' },
+                { id: 'd_novi_iskar', lat: 42.8052, lng: 23.3442, faction: 'north', name_bg: 'р-н Нови Искър', name_en: 'Novi Iskar District', desc_bg: 'Северна гранична зона, пазеща входа към Искърското дефиле.', desc_en: 'Northern border zone guarding the entrance to the Iskar Gorge.' },
+                { id: 'd_kremikovtsi', lat: 42.7685, lng: 23.4855, faction: 'north', name_bg: 'р-н Кремиковци', name_en: 'Kremikovtsi District', desc_bg: 'Индустриална пустош с висока радиация, контролирана от Северния фланг.', desc_en: 'High-radiation industrial wasteland held by The Northern Flank.' },
+                { id: 'd_pancharevo', lat: 42.5985, lng: 23.4055, faction: 'east', name_bg: 'р-н Панчарево', name_en: 'Pancharevo District', desc_bg: 'Стратегически воден резерв под засилена охрана от Източната гвардия.', desc_en: 'Strategic water reserve tightly guarded by The Eastern Guard.' },
+                { id: 'd_bankya', lat: 42.7072, lng: 23.1462, faction: 'iron', name_bg: 'р-н Банкя', name_en: 'Bankya District', desc_bg: 'Западен санаториален пост с относително чист въздух.', desc_en: 'Western sanatorium outpost with relatively clean air.' }
+            ];
+
+            // ---------------------------------------------------------
+            // KEY LANDMARKS, SECRET LABS & SPECIAL ZONES
+            // ---------------------------------------------------------
+            var landmarks = [
+                // Secret Labs & Army Zones
+                {
+                    id: 'lab_1b', category: 'lab', icon: 'lab', faction: 'dome',
+                    lat: 42.6752, lng: 23.2855,
+                    name_bg: 'Блок 1Б (Лаборатория „1Б“)', name_en: 'Block 1B (Lab "1B")',
+                    sub_bg: 'ТАЙНА ЛАБОРАТОРИЯ • КРАСНО СЕЛО', sub_en: 'SECRET LAB • KRASNO SELO',
+                    desc_bg: 'Скрита под фасадата на панелен блок в Красно село (42.6752, 23.2855). Отчитат се пси-интерференции и запечатани асансьорни шахти.',
+                    desc_en: 'Concealed beneath a panel block in Krasno Selo (42.6752, 23.2855). Stalkers report psi-interference and welded elevator shafts.'
+                },
+                {
+                    id: 'lab_k4', category: 'lab', icon: 'bunker', faction: 'neutral',
+                    lat: 42.7828, lng: 23.4375,
+                    name_bg: 'Лаборатория К4 (Сеславци)', name_en: 'Lab K4 (Seslavtsi)',
+                    sub_bg: 'ПОДЗЕМНА БАЗА • SNORKS / BIO-RAD', sub_en: 'UNDERGROUND BASE • SNORKS / BIO-RAD',
+                    desc_bg: 'Подземна база на точните координати на Сеславци (42.7828, 23.4375), пълна със Snorks и обградена от радиоактивни и биохазардни аномалии.',
+                    desc_en: 'Underground facility at exact Seslavtsi coordinates (42.7828, 23.4375), infested with Snorks and surrounded by radioactive/biohazard anomalies.'
+                },
+                {
+                    id: 'vitosha_09', category: 'lab', icon: 'army', faction: 'army',
+                    lat: 42.5835, lng: 23.2795,
+                    name_bg: 'Военна база / Лаборатория „Витоша-09“', name_en: 'Military Base / Lab "Vitosha-09"',
+                    sub_bg: 'ВОЕНЕН ОБЕКТ • АРМИЯТА', sub_en: 'MILITARY SITE • THE ARMY',
+                    desc_bg: 'Високопланинска тайна база и лаборатория под пълния контрол на Армията (бял сектор). Достъпът е строго забранен.',
+                    desc_en: 'High-altitude secret base and lab under full Army control (white sector). Access is strictly prohibited.'
+                },
+                {
+                    id: 'kopitoto', category: 'landmark', icon: 'army', faction: 'army',
+                    lat: 42.6368, lng: 23.2439,
+                    name_bg: 'Кула „Копитото“', name_en: 'Kopitoto Tower',
+                    sub_bg: 'СТРАТЕГИЧЕСКИ РЕТРАНСЛАТОР • АРМИЯТА', sub_en: 'STRATEGIC RELAY • THE ARMY',
+                    desc_bg: 'Ключов наблюдателен пункт и комуникационен възел над Софийската котловина, държан от Армията.',
+                    desc_en: 'Key observation post and communications hub overlooking Sofia Valley, held by The Army.'
+                },
+                // High-Contamination Neutral Zone
+                {
+                    id: 'tpp_druzhba', category: 'landmark', icon: 'bio', faction: 'neutral',
+                    lat: 42.6581, lng: 23.4095,
+                    name_bg: 'ТЕЦ „Дружба“', name_en: 'TPP Druzhba',
+                    sub_bg: 'СИЛНО ЗАРАЗЕНА НЕУТРАЛНА ЗОНА', sub_en: 'HIGH-CONTAMINATION NEUTRAL ZONE',
+                    desc_bg: 'Свързана с кв. „Димитър Миленков“ високо заразена неутрална аномална зона с радиационни и токсични облаци.',
+                    desc_en: 'Linked with Dimitar Milenkov as a heavily contaminated neutral anomaly zone with radioactive and toxic clouds.'
+                },
+                {
+                    id: 'dimitar_milenkov', category: 'landmark', icon: 'bio', faction: 'neutral',
+                    lat: 42.6688, lng: 23.4285,
+                    name_bg: 'кв. „Димитър Миленков“', name_en: 'Dimitar Milenkov Quarter',
+                    sub_bg: 'СИЛНО ЗАРАЗЕНА НЕУТРАЛНА ЗОНА', sub_en: 'HIGH-CONTAMINATION NEUTRAL ZONE',
+                    desc_bg: 'Ничия земя с високи нива на радиация и био-аномалии, пряко свързана с ТЕЦ „Дружба“.',
+                    desc_en: 'No-man’s land with severe radiation and bio-anomalies, directly linked to TPP Druzhba.'
+                },
+                // Classic Key Landmarks
+                {
+                    id: 'prison', category: 'landmark', icon: 'shield', faction: 'iron',
+                    lat: 42.7078, lng: 23.3118,
+                    name_bg: 'Софийски централен затвор (Банишора)', name_en: 'Central Sofia Prison (Banishora)',
+                    sub_bg: 'УКРЕПЕН СЕКТОР • БАНИШОРА', sub_en: 'FORTIFIED SECTOR • BANISHORA',
+                    desc_bg: 'Позициониран точно в кв. Банишора (42.7078, 23.3118). Контролиран от Железния котел като укрепена цитадела.',
+                    desc_en: 'Positioned accurately in Banishora (42.7078, 23.3118). Controlled by The Iron Boiler as a fortified citadel.'
+                },
+                {
+                    id: 'palace_justice', category: 'landmark', icon: 'shield', faction: 'dome',
+                    lat: 42.6951, lng: 23.3197,
+                    name_bg: 'Съдебна палата', name_en: 'Palace of Justice',
+                    sub_bg: 'КЛЮЧОВ ОБЕКТ • ЦЕНТЪР', sub_en: 'KEY LANDMARK • DOWNTOWN',
+                    desc_bg: 'Масивна каменна сграда, превърната в централен трибунал и щаб на патрулите на Ордена.',
+                    desc_en: 'Massive stone building converted into the central tribunal and patrol headquarters of the Order.'
+                },
+                {
+                    id: 'ndk', category: 'landmark', icon: 'hq', faction: 'dome',
+                    lat: 42.6851, lng: 23.3191,
+                    name_bg: 'НДК (HQ: Орден на Купола)', name_en: 'NDK (HQ: Order of the Dome)',
+                    sub_bg: 'ЦЕНТРАЛА НА ФРАКЦИЯ', sub_en: 'FACTION HEADQUARTERS',
+                    desc_bg: 'Основният щаб и подземен бункер на Ордена на Купола.',
+                    desc_en: 'Primary headquarters and underground bunker of the Order of the Dome.'
+                },
+                {
+                    id: 'kremikovtsi', category: 'landmark', icon: 'rad', faction: 'north',
+                    lat: 42.7795, lng: 23.4910,
+                    name_bg: 'МК „Кремиковци“', name_en: 'Kremikovtsi Steel Plant',
+                    sub_bg: 'ЕПИЦЕНТЪР НА АНОМАЛИИТЕ • РАДИАЦИОННО ЯДРО', sub_en: 'ANOMALY EPICENTER • RADIATION CORE',
+                    desc_bg: 'Сърцето на Софийската зона. След мистериозния колапс на доменните пещи и подземните хвостохранилища, комбинатът започва да излъчва постоянни радиационни и гравитационни аномалии. Северният фланг държи периметъра с тежки КПП-та — извличат уникални артефакти, редки сплави и контролират най-ценния енергиен ресурс в котловината.',
+                    desc_en: 'The heart of the Sofia Zone. Following the mysterious collapse of its blast furnaces and underground tailings, the plant began emitting constant radiation and gravitational anomalies. The Northern Flank holds the perimeter with heavy checkpoints — extracting unique artifacts, rare alloys, and controlling the valley’s most valuable resource.'
+                },
+                {
+                    id: 'yana', category: 'landmark', icon: 'bio', faction: 'north',
+                    lat: 42.7562, lng: 23.5125,
+                    name_bg: 'Завод за сметопреработка – Яна', name_en: 'Yana Waste Processing Plant',
+                    sub_bg: 'БИО-АНОМАЛЕН СЕКТОР', sub_en: 'BIO-ANOMALY SECTOR',
+                    desc_bg: 'Токсичен био-аномален обект под наблюдение от Северния фланг.',
+                    desc_en: 'Toxic bio-anomaly facility monitored by The Northern Flank.'
+                },
+                {
+                    id: 'central_station', category: 'landmark', icon: 'shield', faction: 'iron',
+                    lat: 42.7118, lng: 23.3214,
+                    name_bg: 'Централна ЖП гара София', name_en: 'Central Railway Station',
+                    sub_bg: 'ТРАНСПОРТЕН ВЪЗЕЛ', sub_en: 'TRANSPORT HUB',
+                    desc_bg: 'Основен железопътен и логистичен възел под контрола на Железния котел.',
+                    desc_en: 'Primary rail and logistics hub under The Iron Boiler control.'
+                },
+                {
+                    id: 'airport', category: 'landmark', icon: 'shield', faction: 'east',
+                    lat: 42.6952, lng: 23.4062,
+                    name_bg: 'Летище София', name_en: 'Sofia Airport',
+                    sub_bg: 'ЗАРАЗЕН ТЕРМИНАЛ', sub_en: 'CONTAMINATED TERMINAL',
+                    desc_bg: 'Изоставена писта и терминали, охранявани от Източната гвардия.',
+                    desc_en: 'Abandoned runway and terminals guarded by The Eastern Guard.'
+                },
+                {
+                    id: 'pancharevo_lake', category: 'landmark', icon: 'shield', faction: 'east',
+                    lat: 42.6002, lng: 23.4135,
+                    name_bg: 'Язовир Панчарево', name_en: 'Pancharevo Lake',
+                    sub_bg: 'ВОДЕН РЕЗЕРВ', sub_en: 'WATER RESERVE',
+                    desc_bg: 'Критичен източник на чиста вода, пазен от Източната гвардия.',
+                    desc_en: 'Critical clean water source guarded by The Eastern Guard.'
+                },
+                // Additional Faction HQs
+                {
+                    id: 'hq_north', category: 'landmark', icon: 'hq', faction: 'north',
+                    lat: 42.7358, lng: 23.4658,
+                    name_bg: 'HQ: Челопечене (Северният фланг)', name_en: 'HQ: Chelopechene (Northern Flank)',
+                    sub_bg: 'ЦЕНТРАЛА НА ФРАКЦИЯ', sub_en: 'FACTION HEADQUARTERS',
+                    desc_bg: 'Укрепената база и команден център на Северния фланг.',
+                    desc_en: 'Fortified base and command center of The Northern Flank.'
+                },
+                {
+                    id: 'hq_east', category: 'landmark', icon: 'hq', faction: 'east',
+                    lat: 42.6634, lng: 23.3688,
+                    name_bg: 'HQ: Sopharma Towers (Източната гвардия)', name_en: 'HQ: Sopharma Towers (Eastern Guard)',
+                    sub_bg: 'ЦЕНТРАЛА НА ФРАКЦИЯ', sub_en: 'FACTION HEADQUARTERS',
+                    desc_bg: 'Височинният команден център на Източната гвардия.',
+                    desc_en: 'High-rise command center of The Eastern Guard.'
+                },
+                {
+                    id: 'hq_iron', category: 'landmark', icon: 'hq', faction: 'iron',
+                    lat: 42.7186, lng: 23.2556,
+                    name_bg: 'HQ: ТЕЦ „Люлин“ (Железният котел)', name_en: 'HQ: TPP Lyulin (Iron Boiler)',
+                    sub_bg: 'ЦЕНТРАЛА НА ФРАКЦИЯ', sub_en: 'FACTION HEADQUARTERS',
+                    desc_bg: 'Енергийната цитадела и щаб на Железния котел.',
+                    desc_en: 'Power-plant citadel and headquarters of The Iron Boiler.'
+                }
+            ];
+
+            // ---------------------------------------------------------
+            // COMPLETE SOFIA METRO NETWORK (M1-M4, ALL 47 OPERATIONAL STATIONS)
+            // ---------------------------------------------------------
+            var metroLines = [
+                {
+                    id: 'm1', color: '#ef4444', code: 'M1',
+                    name_bg: 'Метролиния M1 (Червена)', name_en: 'Metro Line M1 (Red)',
+                    desc_bg: 'Сливница → Люлин → Западен парк → Вардар → К. Величков → Опълченска → Сердика → СУ → Васил Левски → Жолио Кюри → Г. М. Димитров → Мусагеница → Младост 1 → Ал. Малинов → Акад. Ал. Теодоров-Балан → Бизнес парк.',
+                    desc_en: 'Slivnitsa → Lyulin → Zapaden Park → Vardar → K. Velichkov → Opalchenska → Serdika → Sofia Univ. → Vasil Levski → Joliot-Curie → G. M. Dimitrov → Musagenitsa → Mladost 1 → Al. Malinov → Acad. A. Teodorov-Balan → Business Park.',
+                    stations: [
+                        { id: 'ms_slivnitsa', name_bg: 'Сливница', name_en: 'Slivnitsa', lat: 42.7258, lng: 23.2554, faction: 'iron' },
+                        { id: 'ms_lyulin', name_bg: 'Люлин', name_en: 'Lyulin', lat: 42.7161, lng: 23.2571, faction: 'iron' },
+                        { id: 'ms_zapaden_park', name_bg: 'Западен парк', name_en: 'Zapaden Park', lat: 42.7107, lng: 23.2712, faction: 'iron' },
+                        { id: 'ms_vardar', name_bg: 'Вардар', name_en: 'Vardar', lat: 42.7052, lng: 23.2856, faction: 'iron' },
+                        { id: 'ms_k_velichkov', name_bg: 'Константин Величков', name_en: 'Konstantin Velichkov', lat: 42.7024, lng: 23.2981, faction: 'iron' },
+                        { id: 'ms_opalchenska', name_bg: 'Опълченска', name_en: 'Opalchenska', lat: 42.6996, lng: 23.3106, faction: 'dome' },
+                        { id: 'ms_serdika_1', name_bg: 'Сердика', name_en: 'Serdika', lat: 42.6978, lng: 23.3219, faction: 'dome' },
+                        { id: 'ms_su_1', name_bg: 'СУ „Св. Климент Охридски“', name_en: 'Sofia University', lat: 42.6934, lng: 23.3348, faction: 'dome' },
+                        { id: 'ms_vasil_levski', name_bg: 'Стадион „Васил Левски“', name_en: 'Vasil Levski Stadium', lat: 42.6865, lng: 23.3338, faction: 'dome' },
+                        { id: 'ms_joliot_curie', name_bg: 'Жолио Кюри', name_en: 'Joliot-Curie', lat: 42.6716, lng: 23.3510, faction: 'east' },
+                        { id: 'ms_gm_dimitrov', name_bg: 'Г. М. Димитров', name_en: 'G. M. Dimitrov', lat: 42.6626, lng: 23.3612, faction: 'east' },
+                        { id: 'ms_musagenitsa', name_bg: 'Мусагеница', name_en: 'Musagenitsa', lat: 42.6584, lng: 23.3658, faction: 'east' },
+                        { id: 'ms_mladost1_1', name_bg: 'Младост 1', name_en: 'Mladost 1', lat: 42.6531, lng: 23.3746, faction: 'east' },
+                        { id: 'ms_al_malinov', name_bg: 'Александър Малинов', name_en: 'Aleksandar Malinov', lat: 42.6435, lng: 23.3759, faction: 'east' },
+                        { id: 'ms_balan', name_bg: 'Акад. Ал. Теодоров-Балан', name_en: 'Acad. A. Teodorov-Balan', lat: 42.6368, lng: 23.3741, faction: 'east' },
+                        { id: 'ms_business_park', name_bg: 'Бизнес парк София', name_en: 'Business Park Sofia', lat: 42.6289, lng: 23.3749, faction: 'east' }
+                    ]
+                },
+                {
+                    id: 'm2', color: '#3b82f6', code: 'M2',
+                    name_bg: 'Метролиния M2 (Синя)', name_en: 'Metro Line M2 (Blue)',
+                    desc_bg: 'Обеля → Ломско шосе → Бели Дунав → Надежда → Хан Кубрат → Кн. Мария Луиза → Централна ЖП гара → Лъвов мост → Сердика II → НДК → Европейски съюз → Джеймс Баучер → Витоша.',
+                    desc_en: 'Obelya → Lomsko Shose → Beli Dunav → Nadezhda → Han Kubrat → Maria Luiza → Central Station → Lavov Most → Serdika II → NDK → European Union → James Bourchier → Vitosha.',
+                    stations: [
+                        { id: 'ms_obelya_2', name_bg: 'Обеля', name_en: 'Obelya', lat: 42.7399, lng: 23.2752, faction: 'iron' },
+                        { id: 'ms_lomsko', name_bg: 'Ломско шосе', name_en: 'Lomsko Shose', lat: 42.7364, lng: 23.2855, faction: 'iron' },
+                        { id: 'ms_beli_dunav', name_bg: 'Бели Дунав', name_en: 'Beli Dunav', lat: 42.7330, lng: 23.2932, faction: 'iron' },
+                        { id: 'ms_nadezhda', name_bg: 'Надежда', name_en: 'Nadezhda', lat: 42.7289, lng: 23.2986, faction: 'iron' },
+                        { id: 'ms_han_kubrat', name_bg: 'Хан Кубрат', name_en: 'Han Kubrat', lat: 42.7219, lng: 23.3046, faction: 'iron' },
+                        { id: 'ms_maria_luiza', name_bg: 'Княгиня Мария Луиза', name_en: 'Princess Maria Luiza', lat: 42.7145, lng: 23.3143, faction: 'iron' },
+                        { id: 'ms_central_station', name_bg: 'Централна ЖП гара', name_en: 'Central Railway Station', lat: 42.7113, lng: 23.3210, faction: 'iron' },
+                        { id: 'ms_lavov_most', name_bg: 'Лъвов мост', name_en: 'Lavov Most', lat: 42.7056, lng: 23.3237, faction: 'dome' },
+                        { id: 'ms_serdika_2', name_bg: 'Сердика II', name_en: 'Serdika II', lat: 42.6976, lng: 23.3216, faction: 'dome' },
+                        { id: 'ms_ndk_2', name_bg: 'НДК', name_en: 'NDK', lat: 42.6852, lng: 23.3193, faction: 'dome' },
+                        { id: 'ms_eu', name_bg: 'Европейски съюз', name_en: 'European Union', lat: 42.6776, lng: 23.3204, faction: 'dome' },
+                        { id: 'ms_j_bourchier', name_bg: 'Джеймс Баучер', name_en: 'James Bourchier', lat: 42.6717, lng: 23.3213, faction: 'dome' },
+                        { id: 'ms_vitosha', name_bg: 'Витоша', name_en: 'Vitosha', lat: 42.6584, lng: 23.3156, faction: 'dome' }
+                    ]
+                },
+                {
+                    id: 'm3', color: '#10b981', code: 'M3',
+                    name_bg: 'Метролиния M3 (Зелена)', name_en: 'Metro Line M3 (Green)',
+                    desc_bg: 'Горна баня → Овча купел II → Мизия / НБУ → Овча купел → Красно село → България → Медицински университет → НДК II → Св. Патриарх Евтимий → Орлов мост → Театрална → Хаджи Димитър.',
+                    desc_en: 'Gorna Banya → Ovcha Kupel II → Miziya / NBU → Ovcha Kupel → Krasno Selo → Bulgaria → Medical University → NDK II → Patriarch Evtimiy → Orlov Most → Teatralna → Hadzhi Dimitar.',
+                    stations: [
+                        { id: 'ms_gorna_banya', name_bg: 'Горна баня', name_en: 'Gorna Banya', lat: 42.6766, lng: 23.2371, faction: 'iron' },
+                        { id: 'ms_ovcha_kupel2', name_bg: 'Овча купел II', name_en: 'Ovcha Kupel II', lat: 42.6811, lng: 23.2464, faction: 'iron' },
+                        { id: 'ms_miziya', name_bg: 'Мизия / НБУ', name_en: 'Miziya / NBU', lat: 42.6791, lng: 23.2557, faction: 'iron' },
+                        { id: 'ms_ovcha_kupel', name_bg: 'Овча купел', name_en: 'Ovcha Kupel', lat: 42.6800, lng: 23.2683, faction: 'iron' },
+                        { id: 'ms_krasno_selo', name_bg: 'Красно село', name_en: 'Krasno Selo', lat: 42.6793, lng: 23.2856, faction: 'dome' },
+                        { id: 'ms_bulgaria', name_bg: 'България', name_en: 'Bulgaria', lat: 42.6803, lng: 23.2974, faction: 'dome' },
+                        { id: 'ms_med_uni', name_bg: 'Медицински университет', name_en: 'Medical University', lat: 42.6852, lng: 23.3075, faction: 'dome' },
+                        { id: 'ms_ndk_3', name_bg: 'НДК II', name_en: 'NDK II', lat: 42.6858, lng: 23.3189, faction: 'dome' },
+                        { id: 'ms_patriarh', name_bg: 'Св. Патриарх Евтимий', name_en: 'Patriarch Evtimiy', lat: 42.6889, lng: 23.3263, faction: 'dome' },
+                        { id: 'ms_orlov_most', name_bg: 'Орлов мост', name_en: 'Orlov Most', lat: 42.6908, lng: 23.3375, faction: 'dome' },
+                        { id: 'ms_teatralna', name_bg: 'Театрална', name_en: 'Teatralna', lat: 42.6968, lng: 23.3471, faction: 'dome' },
+                        { id: 'ms_hadzhi_dimitar', name_bg: 'Хаджи Димитър', name_en: 'Hadzhi Dimitar', lat: 42.7058, lng: 23.3563, faction: 'north' }
+                    ]
+                },
+                {
+                    id: 'm4', color: '#eab308', code: 'M4',
+                    name_bg: 'Метролиния M4 (Жълта)', name_en: 'Metro Line M4 (Yellow)',
+                    desc_bg: 'Младост 1 → Младост 3 → ИЕЦ – Цариградско шосе → Дружба → Искърско шосе → Софийска Света гора → Летище София.',
+                    desc_en: 'Mladost 1 → Mladost 3 → IEC – Tsarigradsko Shose → Druzhba → Iskarsko Shose → Sofiyska Sveta Gora → Sofia Airport.',
+                    stations: [
+                        { id: 'ms_mladost1_4', name_bg: 'Младост 1 (M4)', name_en: 'Mladost 1 (M4)', lat: 42.6531, lng: 23.3746, faction: 'east' },
+                        { id: 'ms_mladost3', name_bg: 'Младост 3', name_en: 'Mladost 3', lat: 42.6484, lng: 23.3852, faction: 'east' },
+                        { id: 'ms_iec', name_bg: 'ИЕЦ – Цариградско шосе', name_en: 'IEC – Tsarigradsko Shose', lat: 42.6497, lng: 23.3951, faction: 'east' },
+                        { id: 'ms_druzhba', name_bg: 'Дружба', name_en: 'Druzhba', lat: 42.6587, lng: 23.3999, faction: 'neutral' },
+                        { id: 'ms_iskarsko_shose', name_bg: 'Искърско шосе', name_en: 'Iskarsko Shose', lat: 42.6673, lng: 23.4046, faction: 'neutral' },
+                        { id: 'ms_sveta_gora', name_bg: 'Софийска Света гора', name_en: 'Sofiyska Sveta Gora', lat: 42.6798, lng: 23.4059, faction: 'east' },
+                        { id: 'ms_airport', name_bg: 'Летище София', name_en: 'Sofia Airport', lat: 42.6889, lng: 23.4146, faction: 'east' }
+                    ]
+                }
+            ];
+
+            metroLines.forEach(function (m) {
+                m.coords = m.stations.map(function (s) { return [s.lat, s.lng]; });
+            });
+
+            // ---------------------------------------------------------
+            // INITIALIZE MAP WITH ESRI WORLD IMAGERY (NO API KEY)
+            // ---------------------------------------------------------
+            var map = L.map('map', {
+                center: [42.6977, 23.3219],
+                zoom: 11,
+                minZoom: 10,
+                maxZoom: 18,
+                zoomControl: true
+            });
+
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+                maxZoom: 18
+            }).addTo(map);
+
+            var districtLayer = L.layerGroup().addTo(map);
+            var landmarkLayer = L.layerGroup().addTo(map);
+            var labLayer = L.layerGroup().addTo(map);
+            var anomalyLayer = L.layerGroup().addTo(map);
+            var metroLayer = L.layerGroup().addTo(map);
+            var metroStationLayer = L.layerGroup().addTo(map);
+
+            // ---------------------------------------------------------
+            // HELPER FUNCTIONS
+            // ---------------------------------------------------------
+            function getSvgIcon(type, color) {
+                if (type === 'army') {
+                    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f8fafc" stroke-width="2"><path d="M12 2L4 6v6c0 5.2 3.4 9.7 8 11 4.6-1.3 8-5.8 8-11V6l-8-4z"/><circle cx="12" cy="11" r="2.5" fill="#f8fafc" stroke="none"/></svg>';
+                }
+                if (type === 'rad') {
+                    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2" fill="' + color + '"/><path d="M12 3v5M5 17l4.2-2.8M19 17l-4.2-2.8"/></svg>';
+                }
+                if (type === 'bio') {
+                    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><circle cx="8" cy="15" r="3.5"/><circle cx="16" cy="15" r="3.5"/></svg>';
+                }
+                if (type === 'bunker' || type === 'lab') {
+                    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 14l4-5 4 5H8z" fill="' + color + '" stroke="none"/></svg>';
+                }
+                if (type === 'hq') {
+                    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><circle cx="12" cy="12" r="2.5" fill="' + color + '"/></svg>';
+                }
+                return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2"><path d="M12 3l8 4v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V7l8-4z"/></svg>';
+            }
+
+            function buildPopup(title, subtitle, desc, factionId) {
+                var f = factionMap[factionId] || factionMap.neutral;
+                var fName = currentLang === 'bg' ? f.name_bg : f.name_en;
+                var textCol = f.id === 'army' ? '#121310' : '#121310';
+                return '<div style="padding:10px 12px;">' +
+                    '<div style="font-family:\'Share Tech Mono\',monospace;font-size:10px;color:#98937f;text-transform:uppercase;letter-spacing:0.06em;">' + subtitle + '</div>' +
+                    '<div style="font-size:15px;font-weight:700;color:#f59e0b;margin:2px 0 6px 0;line-height:1.2;">' + title + '</div>' +
+                    '<div style="font-size:12px;color:#e6e2d3;line-height:1.35;margin-bottom:8px;">' + desc + '</div>' +
+                    '<div style="display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:4px;font-family:\'Share Tech Mono\',monospace;font-size:10px;font-weight:700;background:' + f.color + ';color:' + textCol + ';">' +
+                    '<span>●</span><span>' + fName + '</span></div>' +
+                    '</div>';
+            }
+
+            function syncLayerVisibility() {
+                function toggle(id, layer) {
+                    var el = document.getElementById(id);
+                    if (!el) return;
+                    if (el.checked) {
+                        if (!map.hasLayer(layer)) map.addLayer(layer);
+                    } else {
+                        if (map.hasLayer(layer)) map.removeLayer(layer);
+                    }
+                }
+                toggle('toggleDistricts', districtLayer);
+                toggle('toggleLandmarks', landmarkLayer);
+                toggle('toggleLabs', labLayer);
+                toggle('toggleAnomalies', anomalyLayer);
+                toggle('toggleMetro', metroLayer);
+                toggle('toggleMetroStations', metroStationLayer);
+            }
+
+            // ---------------------------------------------------------
+            // RENDER MAP CONTENT
+            // ---------------------------------------------------------
+            function renderMapContent() {
+                districtLayer.clearLayers();
+                landmarkLayer.clearLayers();
+                labLayer.clearLayers();
+                anomalyLayer.clearLayers();
+                metroLayer.clearLayers();
+                metroStationLayer.clearLayers();
+                markerRegistry = {};
+
+                // Anomaly & Hazard Rings
+                L.circle([42.7795, 23.4910], { radius: 2200, color: '#eab308', weight: 2, dashArray: '6,5', fillColor: '#eab308', fillOpacity: 0.14 }).addTo(anomalyLayer);
+                L.circle([42.7562, 23.5125], { radius: 1350, color: '#84cc16', weight: 2, dashArray: '5,5', fillColor: '#84cc16', fillOpacity: 0.14 }).addTo(anomalyLayer);
+
+                // TPP Druzhba + Dimitar Milenkov linked high-contamination neutral anomaly zone
+                L.circle([42.6581, 23.4095], { radius: 1250, color: '#a855f7', weight: 2.2, dashArray: '6,5', fillColor: '#a855f7', fillOpacity: 0.18 }).addTo(anomalyLayer);
+                L.circle([42.6688, 23.4285], { radius: 1100, color: '#84cc16', weight: 1.8, dashArray: '5,5', fillColor: '#84cc16', fillOpacity: 0.14 }).addTo(anomalyLayer);
+                L.polyline([[42.6581, 23.4095], [42.6688, 23.4285]], { color: '#a855f7', weight: 2.5, dashArray: '5,5', opacity: 0.8 }).addTo(anomalyLayer);
+
+                // Secret Lab Rings
+                L.circle([42.6752, 23.2855], { radius: 600, color: '#f97316', weight: 2, dashArray: '4,4', fillColor: '#f97316', fillOpacity: 0.16 }).addTo(labLayer);
+                L.circle([42.7828, 23.4375], { radius: 1150, color: '#e11d48', weight: 2, dashArray: '6,4', fillColor: '#e11d48', fillOpacity: 0.18 }).addTo(labLayer);
+                L.circle([42.7828, 23.4375], { radius: 1800, color: '#84cc16', weight: 1.5, dashArray: '4,6', fillColor: '#84cc16', fillOpacity: 0.10 }).addTo(labLayer);
+
+                // Army Sector: Vitosha-09 & Kopitoto (Pure Tactical White #f8fafc)
+                L.circle([42.5835, 23.2795], { radius: 1500, color: '#f8fafc', weight: 2, dashArray: '7,5', fillColor: '#f8fafc', fillOpacity: 0.14 }).addTo(labLayer);
+                L.polyline([[42.5835, 23.2795], [42.6368, 23.2439]], { color: '#f8fafc', weight: 1.8, dashArray: '4,6', opacity: 0.85 }).addTo(labLayer);
+
+                // Metro Lines (M1-M4) & All 47 Operational Stations
+                metroLines.forEach(function (m) {
+                    var lineName = currentLang === 'bg' ? m.name_bg : m.name_en;
+                    var lineDesc = currentLang === 'bg' ? m.desc_bg : m.desc_en;
+                    var poly = L.polyline(m.coords, {
+                        color: m.color,
+                        weight: 3.5,
+                        dashArray: '8, 6',
+                        opacity: 0.92
+                    });
+                    poly.bindTooltip(m.code + ' — ' + lineName, { sticky: true });
+                    poly.bindPopup(buildPopup(lineName, 'UNDERGROUND TUNNEL • ' + m.stations.length + ' ' + (currentLang === 'bg' ? 'СТАНЦИИ' : 'STATIONS'), lineDesc, 'dome'));
+                    poly.addTo(metroLayer);
+                    var mid = m.coords[Math.floor(m.coords.length / 2)];
+                    markerRegistry[m.id] = { layer: poly, lat: mid[0], lng: mid[1], zoom: 12 };
+
+                    m.stations.forEach(function (s) {
+                        if (activeFactionFilter !== 'all' && s.faction !== activeFactionFilter) return;
+                        var f = factionMap[s.faction] || factionMap.neutral;
+                        var sName = currentLang === 'bg' ? s.name_bg : s.name_en;
+                        var fName = currentLang === 'bg' ? f.name_bg : f.name_en;
+                        var stMarker = L.circleMarker([s.lat, s.lng], {
+                            radius: 5.5,
+                            fillColor: m.color,
+                            color: '#f8fafc',
+                            weight: 1.8,
+                            opacity: 1,
+                            fillOpacity: 1
+                        });
+                        stMarker.bindTooltip(m.code + ': ' + sName + ' (' + fName + ')', { direction: 'top', offset: [0, -6] });
+                        stMarker.bindPopup(
+                            buildPopup(
+                                sName,
+                                (currentLang === 'bg' ? 'МЕТРОСТАНЦИЯ • ЛИНИЯ ' : 'METRO STATION • LINE ') + m.code,
+                                (currentLang === 'bg' ? 'Контролираща фракция: ' : 'Controlling faction: ') + fName,
+                                s.faction
+                            )
+                        );
+                        stMarker.addTo(metroStationLayer);
+                        markerRegistry[s.id] = { layer: stMarker, lat: s.lat, lng: s.lng, zoom: 14 };
+                    });
+                });
+
+                // 24 Districts
+                districts.forEach(function (d) {
+                    if (activeFactionFilter !== 'all' && d.faction !== activeFactionFilter) return;
+                    var f = factionMap[d.faction] || factionMap.neutral;
+                    var dName = currentLang === 'bg' ? d.name_bg : d.name_en;
+                    var dDesc = currentLang === 'bg' ? d.desc_bg : d.desc_en;
+                    var marker = L.circleMarker([d.lat, d.lng], {
+                        radius: 6.5,
+                        fillColor: f.color,
+                        color: '#121310',
+                        weight: 2,
+                        opacity: 1,
+                        fillOpacity: 0.9
+                    });
+                    marker.bindTooltip(dName, { direction: 'top', offset: [0, -6] });
+                    marker.bindPopup(buildPopup(dName, currentLang === 'bg' ? 'АДМИНИСТРАТИВЕН РАЙОН' : 'ADMINISTRATIVE DISTRICT', dDesc, d.faction));
+                    marker.addTo(districtLayer);
+                    markerRegistry[d.id] = { layer: marker, lat: d.lat, lng: d.lng, zoom: 13 };
+                });
+
+                // Key Landmarks & Secret Labs
+                landmarks.forEach(function (l) {
+                    if (activeFactionFilter !== 'all' && l.faction !== activeFactionFilter) return;
+                    var f = factionMap[l.faction] || factionMap.neutral;
+                    var lName = currentLang === 'bg' ? l.name_bg : l.name_en;
+                    var lSub = currentLang === 'bg' ? l.sub_bg : l.sub_en;
+                    var lDesc = currentLang === 'bg' ? l.desc_bg : l.desc_en;
+
+                    var pulseClass = '';
+                    var borderCol = f.color;
+                    if (l.faction === 'army') { pulseClass = 'pulse-army'; borderCol = '#f8fafc'; }
+                    else if (l.id === 'lab_k4') { pulseClass = 'pulse-red'; borderCol = '#e11d48'; }
+                    else if (l.id === 'lab_1b') { pulseClass = 'pulse-amber'; borderCol = '#f97316'; }
+                    else if (l.id === 'tpp_druzhba' || l.id === 'dimitar_milenkov') { pulseClass = 'pulse-purple'; borderCol = '#a855f7'; }
+                    else if (l.id === 'kremikovtsi') { pulseClass = 'pulse-amber'; borderCol = '#eab308'; }
+                    else if (l.id === 'yana') { pulseClass = 'pulse-lime'; borderCol = '#84cc16'; }
+
+                    var iconHtml = '<div class="pda-marker-box ' + pulseClass + '" style="width:28px;height:28px;border-color:' + borderCol + ';">' +
+                        getSvgIcon(l.icon, borderCol) +
+                        '</div>';
+
+                    var divIcon = L.divIcon({
+                        html: iconHtml,
+                        className: 'custom-pda-divicon',
+                        iconSize: [28, 28],
+                        iconAnchor: [14, 14],
+                        popupAnchor: [0, -14]
+                    });
+
+                    var marker = L.marker([l.lat, l.lng], { icon: divIcon });
+                    marker.bindTooltip(lName, { direction: 'top', offset: [0, -14] });
+                    marker.bindPopup(buildPopup(lName, lSub, lDesc, l.faction));
+
+                    if (l.category === 'lab') {
+                        marker.addTo(labLayer);
+                    } else {
+                        marker.addTo(landmarkLayer);
+                    }
+                    markerRegistry[l.id] = { layer: marker, lat: l.lat, lng: l.lng, zoom: 14 };
+                });
+
+                syncLayerVisibility();
+            }
+
+            // ---------------------------------------------------------
+            // RENDER FACTION FILTERS
+            // ---------------------------------------------------------
+            function renderFactionFilters() {
+                var container = document.getElementById('factionFilterList');
+                if (!container) return;
+                var allLabel = currentLang === 'bg' ? 'Всички фракции' : 'All Factions';
+                var html = '<button type="button" data-faction="all" class="faction-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs border transition ' +
+                    (activeFactionFilter === 'all' ? 'bg-[#f59e0b]/20 border-[#f59e0b] text-[#f59e0b] font-bold' : 'bg-[#1b1d18] border-[#2f3328] text-[#e6e2d3] hover:border-[#4c5141]') + '">' +
+                    '<span>' + allLabel + '</span><span class="font-mono-tech text-[10px]">ALL</span></button>';
+
+                factions.forEach(function (f) {
+                    var name = currentLang === 'bg' ? f.name_bg : f.name_en;
+                    var isActive = activeFactionFilter === f.id;
+                    html += '<button type="button" data-faction="' + f.id + '" class="faction-btn w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs border transition ' +
+                        (isActive ? 'bg-[#252820] text-white font-bold' : 'bg-[#1b1d18] border-[#2f3328] text-[#e6e2d3] hover:border-[#4c5141]') + '" ' +
+                        (isActive ? 'style="border-color:' + f.color + ';"' : '') + '>' +
+                        '<span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:' + f.color + ';"></span><span class="truncate">' + name + '</span></span>' +
+                        '</button>';
+                });
+
+                container.innerHTML = html;
+                var btns = container.querySelectorAll('.faction-btn');
+                for (var i = 0; i < btns.length; i++) {
+                    btns[i].addEventListener('click', function () {
+                        activeFactionFilter = this.getAttribute('data-faction');
+                        updateUI();
+                    });
+                }
+            }
+
+            // ---------------------------------------------------------
+            // RENDER FACTIONS TAB
+            // ---------------------------------------------------------
+            function renderFactionsTab() {
+                var grid = document.getElementById('factionsGrid');
+                if (!grid) return;
+                var html = '';
+                factions.forEach(function (f) {
+                    var name = currentLang === 'bg' ? f.name_bg : f.name_en;
+                    var hq = currentLang === 'bg' ? f.hq_bg : f.hq_en;
+                    var desc = currentLang === 'bg' ? f.desc_bg : f.desc_en;
+
+                    // Accurately count The Army's 2 sectors (Vitosha-09 & Kopitoto)
+                    var count = f.id === 'army'
+                        ? landmarks.filter(function (l) { return l.faction === 'army'; }).length
+                        : districts.filter(function (d) { return d.faction === f.id; }).length;
+
+                    var sectorLabel = currentLang === 'bg'
+                        ? (f.id === 'army' ? 'военни сектора' : 'района')
+                        : (f.id === 'army' ? 'military sectors' : 'districts');
+
+                    html += '<div class="p-4 rounded-lg bg-[#191c16] border border-[#3a3d31] space-y-2.5" style="border-left:4px solid ' + f.color + ';">' +
+                        '<div class="flex items-start justify-between gap-2">' +
+                        '<div><h3 class="text-lg font-bold tracking-wide" style="color:' + f.color + ';">' + name + '</h3>' +
+                        '<div class="text-[11px] font-mono-tech text-[#98937f]">HQ: ' + hq + '</div></div>' +
+                        '<span class="px-2 py-0.5 rounded bg-[#121310] border border-[#3a3d31] font-mono-tech text-[11px] text-[#e6e2d3] shrink-0">' + count + ' ' + sectorLabel + '</span>' +
+                        '</div>' +
+                        '<p class="text-xs text-[#c9c3af] leading-relaxed">' + desc + '</p>' +
+                        '<button type="button" class="focus-hq-btn px-3 py-1.5 rounded text-xs font-mono-tech font-bold uppercase border border-[#4c5141] hover:border-[#f59e0b] text-[#e6e2d3] hover:text-[#f59e0b] transition" data-lat="' + f.hqLat + '" data-lng="' + f.hqLng + '">' +
+                        (currentLang === 'bg' ? 'ФОКУС ВЪРХУ ЩАБА' : 'FOCUS HQ') + '</button>' +
+                        '</div>';
+                });
+                grid.innerHTML = html;
+
+                var focusBtns = grid.querySelectorAll('.focus-hq-btn');
+                for (var i = 0; i < focusBtns.length; i++) {
+                    focusBtns[i].addEventListener('click', function () {
+                        var lat = parseFloat(this.getAttribute('data-lat'));
+                        var lng = parseFloat(this.getAttribute('data-lng'));
+                        switchTab('map');
+                        setTimeout(function () {
+                            map.invalidateSize();
+                            map.flyTo([lat, lng], 13, { duration: 1.0 });
+                        }, 120);
+                    });
+                }
+            }
+
+            // ---------------------------------------------------------
+            // RENDER JOURNAL TAB
+            // ---------------------------------------------------------
+            function renderJournalTab() {
+                var list = document.getElementById('journalList');
+                if (!list) return;
+                var entries = currentLang === 'bg' ? [
+                    { color: '#f97316', tag: 'ДОСИЕ #01 • ТАЙНА ЛАБОРАТОРИЯ', title: 'Блок 1Б (Лаборатория „1Б“ — Красно село)', text: 'Скрита под фасадата на панелен блок в Красно село (42.6752, 23.2855). Сталкерите докладват пси-интерференции и заварени асансьорни шахти, водещи дълбоко под земята.' },
+                    { color: '#e11d48', tag: 'ДОСИЕ #02 • ПОДЗЕМНА БАЗА', title: 'Лаборатория К4 (Сеславци)', text: 'Разположена на точните координати на Сеславци (42.7828, 23.4375). Пълна със Snorks и обградена от припокриващи се радиоактивни и биохазардни аномалии.' },
+                    { color: '#f8fafc', tag: 'ДОСИЕ #03 • ВОЕННА ЗОНА (2 СЕКТОРА)', title: 'Военна база „Витоша-09“ и Кула „Копитото“', text: 'Армията действа като надзорник над долината — не позволява на субектите да излизат извън аномалното поле и се включва само при провокация. От „Витоша-09“ (42.5835, 23.2795) и „Копитото“ (42.6368, 23.2439) пазят външния кордон, без да се месят в ежедневните фракционни интриги.' },
+                    { color: '#22c55e', tag: 'ДОСИЕ #04 • ХИДРО-ТЕХНОЛОГИЧЕН КОРДОН', title: 'Източната гвардия — Водата като оръжие и протокол', text: 'Опирайки се на Sopharma Towers и яз. Панчарево, Източната гвардия съчетава био-сензори, автономни дронове и пречиствателни станции. Който иска чиста вода в котловината, плаща с данни, артефакти или лоялност.' },
+                    { color: '#ef4444', tag: 'ДОСИЕ #05 • УКРЕПЕН ОБЕКТ', title: 'Софийски централен затвор (Банишора) и Железният котел', text: 'Позициониран точно в кв. Банишора (42.7078, 23.3118). Железният котел обединява сурови работници и каторжници в желязна дисциплина, подсилена с втори по сила артефакти и най-здравата броня в Зоната.' },
+                    { color: '#38bdf8', tag: 'ДОСИЕ #07 • СКРИТА МРЕЖА', title: 'Орден на Купола — Сенките зад НДК', text: 'Макар да нямат тежката огнева мощ на Котела или технологиите на Гвардията, агентите на Купола държат ключове към подлези, архиви и пазари. Голямото им население позволява да изчезват в тълпата и да преобръщат сделки без нито един изстрел.' },
+                    { color: '#eab308', tag: 'ДОСИЕ #06 • ЕПИЦЕНТЪР НА ЗОНАТА', title: 'МК „Кремиковци“ — Източникът и стратегията на Северния фланг', text: 'ПЪРВОИЗТОЧНИКЪТ: При срива на металургичния гигант, дълбоките шлакови басейни, коксохимическите инсталации и старите подземни колектори се сливат с неизвестна енергийна пукнатина, превръщайки пещите в постоянно пулсиращо аномално ядро. Оттук се разпространяват термичните, радиационните и био-аномалии към Яна, Сеславци и цялата котловина.\n\nЗАЩО Е ТАМ СЕВЕРНИЯТ ФЛАНГ: Макар да са с най-малко население и територия, ветераните от Челопечене запечатват руините. „Кремиковци“ е тяхната сила: (1) Монопол върху най-скъпите артефакти, раждани единствено в доменните пещи; (2) Неизчерпаем източник на стомана, кабели, генератори и тежка бронетехника; (3) Тактическо преимущество — диктуват цените на защитните костюми и антирадиационните препарати в цяла София.' }
+                ] : [
+                    { color: '#f97316', tag: 'DOSSIER #01 • SECRET LAB', title: 'Block 1B (Lab "1B" — Krasno Selo)', text: 'Concealed beneath a brutalist panel block in Krasno Selo (42.6752, 23.2855). Stalkers report psi-interference and welded elevator shafts leading deep underground.' },
+                    { color: '#e11d48', tag: 'DOSSIER #02 • UNDERGROUND BASE', title: 'Lab K4 (Seslavtsi)', text: 'Situated at exact Seslavtsi coordinates (42.7828, 23.4375). Infested with Snorks and wrapped in overlapping radioactive and biohazard anomalies.' },
+                    { color: '#f8fafc', tag: 'DOSSIER #03 • MILITARY ZONE (2 SECTORS)', title: 'Military Base "Vitosha-09" & Kopitoto Tower', text: 'The Army acts as overseer of the valley — preventing subjects from leaving the anomaly field and intervening only under provocation. From Vitosha-09 (42.5835, 23.2795) and Kopitoto (42.6368, 23.2439) they hold the outer cordon without meddling in routine faction feuds.' },
+                    { color: '#22c55e', tag: 'DOSSIER #04 • HYDRO-TECH CORDON', title: 'The Eastern Guard — Water as Leverage & Protocol', text: 'Anchored at Sopharma Towers and Pancharevo Lake, The Eastern Guard pairs bio-sensors, autonomous drones, and filtration arrays. Anyone needing clean water in the basin pays in intelligence, artifacts, or compliance.' },
+                    { color: '#ef4444', tag: 'DOSSIER #05 • FORTIFIED SITE', title: 'Central Sofia Prison (Banishora) & The Iron Boiler', text: 'Located accurately in Banishora (42.7078, 23.3118). The Iron Boiler welds hardened laborers into disciplined shock units, backed by the second-strongest artifacts and heaviest armor in the Zone.' },
+                    { color: '#38bdf8', tag: 'DOSSIER #07 • COVERT NETWORK', title: 'Order of the Dome — Shadows Behind NDK', text: 'Lacking the Boiler’s brute force or the Guard’s tech, the Dome’s agents hold leverage across tunnels, archives, and black markets. Their large population lets them vanish in plain sight and flip deals without a shot.' },
+                    { color: '#eab308', tag: 'DOSSIER #06 • ZONE EPICENTER', title: 'Kremikovtsi Steel Plant — The Source & Northern Flank Strategy', text: 'THE ORIGIN: When the metallurgical giant collapsed, its deep slag basins, coke-chemical units, and subterranean collectors merged with an unknown energy rift, turning the blast furnaces into a pulsing anomalous core. From here, thermal, radiation, and bio-anomalies spread toward Yana, Seslavtsi, and the entire valley.\n\nWHY THE NORTHERN FLANK IS HERE: Despite having the smallest population and territory, Chelopechene veterans locked down the ruins. Kremikovtsi is their strength: (1) A monopoly on high-tier artifacts forged only inside the furnace anomalies; (2) Endless high-grade steel, wiring, generators, and heavy armor; (3) Economic control — dictating the price of hazmat suits and anti-rad meds across Sofia.' }
+                ];
+
+                list.innerHTML = entries.map(function (e) {
+                    return '<article class="p-4 rounded-lg bg-[#191c16] border border-[#3a3d31]" style="border-left:4px solid ' + e.color + ';">' +
+                        '<div class="font-mono-tech text-[10px] uppercase tracking-widest mb-1" style="color:' + e.color + ';">' + e.tag + '</div>' +
+                        '<h3 class="text-base font-bold text-[#e6e2d3] mb-1">' + e.title + '</h3>' +
+                        '<p class="text-xs text-[#c9c3af] leading-relaxed whitespace-pre-line">' + e.text + '</p>' +
+                        '</article>';
+                }).join('');
+            }
+
+            // ---------------------------------------------------------
+            // RENDER BOTTOM DRAWER
+            // ---------------------------------------------------------
+            function renderDrawer() {
+                var grid = document.getElementById('drawerGrid');
+                if (!grid) return;
+                var items = [];
+
+                landmarks.forEach(function (l) {
+                    if (activeFactionFilter !== 'all' && l.faction !== activeFactionFilter) return;
+                    var f = factionMap[l.faction] || factionMap.neutral;
+                    items.push({ id: l.id, name: currentLang === 'bg' ? l.name_bg : l.name_en, type: l.category === 'lab' ? 'LAB' : 'POI', color: f.color });
+                });
+
+                districts.forEach(function (d) {
+                    if (activeFactionFilter !== 'all' && d.faction !== activeFactionFilter) return;
+                    var f = factionMap[d.faction] || factionMap.neutral;
+                    items.push({ id: d.id, name: currentLang === 'bg' ? d.name_bg : d.name_en, type: 'DIST', color: f.color });
+                });
+
+                metroLines.forEach(function (m) {
+                    items.push({ id: m.id, name: currentLang === 'bg' ? m.name_bg : m.name_en, type: m.code, color: m.color });
+                });
+
+                grid.innerHTML = items.map(function (it) {
+                    return '<button type="button" data-regid="' + it.id + '" class="drawer-item flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-[#1b1d18] border border-[#2f3328] hover:border-[#f59e0b] text-left transition">' +
+                        '<span class="flex items-center gap-2 min-w-0"><span class="w-2 h-2 rounded-full shrink-0" style="background:' + it.color + ';"></span><span class="text-xs text-[#e6e2d3] truncate">' + it.name + '</span></span>' +
+                        '<span class="font-mono-tech text-[9px] text-[#98937f] shrink-0">' + it.type + '</span>' +
+                        '</button>';
+                }).join('');
+
+                var btns = grid.querySelectorAll('.drawer-item');
+                for (var i = 0; i < btns.length; i++) {
+                    btns[i].addEventListener('click', function () {
+                        var id = this.getAttribute('data-regid');
+                        var entry = markerRegistry[id];
+                        if (!entry) return;
+                        switchTab('map');
+                        map.flyTo([entry.lat, entry.lng], entry.zoom || 13, { duration: 0.9 });
+                        if (entry.layer && typeof entry.layer.openPopup === 'function') {
+                            setTimeout(function () { entry.layer.openPopup(); }, 500);
+                        }
+                    });
+                }
+            }
+
+            // ---------------------------------------------------------
+            // UI TRANSLATION & TAB SWITCHING
+            // ---------------------------------------------------------
+            function updateUI() {
+                var isBg = currentLang === 'bg';
+
+                document.getElementById('lang-bg').className = 'px-2.5 py-1 text-[11px] font-mono-tech font-bold transition ' + (isBg ? 'bg-[#f59e0b] text-[#121310]' : 'text-[#c9c3af] hover:text-white');
+                document.getElementById('lang-en').className = 'px-2.5 py-1 text-[11px] font-mono-tech font-bold transition ' + (!isBg ? 'bg-[#f59e0b] text-[#121310]' : 'text-[#c9c3af] hover:text-white');
+
+                document.getElementById('ui-brand-title').textContent = isBg ? 'СОФИЙСКА ЗОНА' : 'SOFIA EXCLUSION ZONE';
+                document.getElementById('tab-lbl-map').textContent = isBg ? 'КАРТА' : 'MAP';
+                document.getElementById('tab-lbl-factions').textContent = isBg ? 'ФРАКЦИИ' : 'FACTIONS';
+                document.getElementById('tab-lbl-journal').textContent = isBg ? 'ДНЕВНИК' : 'JOURNAL';
+                document.getElementById('ui-download-btn').textContent = isBg ? 'ИЗТЕГЛИ КАРТАТА (HTML)' : 'DOWNLOAD MAP (HTML)';
+                document.getElementById('ui-layers-title').textContent = isBg ? 'СЛОЕВЕ НА КАРТАТА' : 'MAP LAYERS';
+                document.getElementById('lbl-districts').textContent = isBg ? 'Райони (24)' : 'Districts (24)';
+                document.getElementById('lbl-landmarks').textContent = isBg ? 'Ключови обекти' : 'Key Landmarks';
+                document.getElementById('lbl-labs').textContent = isBg ? 'Тайни лаборатории / Бази' : 'Secret Labs / Bases';
+                document.getElementById('lbl-anomalies').textContent = isBg ? 'Аномални зони' : 'Anomaly Zones';
+                document.getElementById('lbl-metro').textContent = isBg ? 'Метролинии (M1–M4)' : 'Metro Lines (M1–M4)';
+                document.getElementById('lbl-metro-stations').textContent = isBg ? 'Метростанции (47)' : 'Metro Stations (47)';
+                document.getElementById('ui-faction-filter-title').textContent = isBg ? 'ФИЛТЪР ПО ФРАКЦИЯ' : 'FACTION FILTER';
+                document.getElementById('ui-factions-heading').textContent = isBg ? 'ФРАКЦИИ В СОФИЙСКАТА ЗОНА' : 'FACTIONS OF THE SOFIA ZONE';
+                document.getElementById('ui-factions-sub').textContent = isBg ? 'ТАКТИЧЕСКО РАЗПРЕДЕЛЕНИЕ НА СИЛИТЕ, ЩАБОВЕ И КОНТРОЛИРАНИ СЕКТОРИ' : 'TACTICAL DISTRIBUTION OF FORCES, HEADQUARTERS AND CONTROLLED SECTORS';
+                document.getElementById('ui-journal-heading').textContent = isBg ? 'ПОЛЕВИ ДНЕВНИК И ДОСИЕТА' : 'FIELD JOURNAL & DOSSIERS';
+                document.getElementById('ui-journal-sub').textContent = isBg ? 'СЕКРЕТНИ ЛАБОРАТОРИИ, ВОЕННИ ОБЕКТИ И АНОМАЛНИ ЗОНИ' : 'SECRET LABS, MILITARY SITES & ANOMALY ZONES';
+                document.getElementById('ui-drawer-title').textContent = isBg ? 'КАТАЛОГ: 24 РАЙОНА, ОБЕКТИ, ЛАБОРАТОРИИ И МЕТРО' : 'DIRECTORY: 24 DISTRICTS, LANDMARKS, LABS & METRO';
+                document.getElementById('ui-drawer-caret').textContent = drawerOpen
+                    ? (isBg ? '▼ ПРИБЕРИ' : '▼ COLLAPSE')
+                    : (isBg ? '▲ РАЗГЪНИ' : '▲ EXPAND');
+
+                renderFactionFilters();
+                renderMapContent();
+                renderFactionsTab();
+                renderJournalTab();
+                renderDrawer();
+            }
+
+            function switchTab(tab) {
+                currentTab = tab;
+                var tabBtns = document.querySelectorAll('.pda-tab');
+                for (var i = 0; i < tabBtns.length; i++) {
+                    var t = tabBtns[i].getAttribute('data-tab');
+                    if (t === tab) tabBtns[i].classList.add('active');
+                    else tabBtns[i].classList.remove('active');
+                }
+                document.getElementById('view-map').classList.toggle('hidden', tab !== 'map');
+                document.getElementById('view-factions').classList.toggle('hidden', tab !== 'factions');
+                document.getElementById('view-journal').classList.toggle('hidden', tab !== 'journal');
+                document.getElementById('bottomDrawer').classList.toggle('hidden', tab !== 'map');
+
+                if (tab === 'map') {
+                    setTimeout(function () { map.invalidateSize(); }, 100);
+                }
+            }
+
+            // ---------------------------------------------------------
+            // EVENT LISTENERS
+            // ---------------------------------------------------------
+            document.getElementById('lang-bg').addEventListener('click', function () { currentLang = 'bg'; updateUI(); });
+            document.getElementById('lang-en').addEventListener('click', function () { currentLang = 'en'; updateUI(); });
+
+            var navTabs = document.querySelectorAll('.pda-tab');
+            for (var i = 0; i < navTabs.length; i++) {
+                navTabs[i].addEventListener('click', function () {
+                    switchTab(this.getAttribute('data-tab'));
+                });
+            }
+
+            document.getElementById('toggleSidebarBtn').addEventListener('click', function () {
+                document.getElementById('sidebar').classList.toggle('hidden');
+                setTimeout(function () { map.invalidateSize(); }, 220);
+            });
+
+            document.getElementById('drawerToggleBtn').addEventListener('click', function () {
+                drawerOpen = !drawerOpen;
+                var drawer = document.getElementById('bottomDrawer');
+                var body = document.getElementById('drawerBody');
+                if (drawerOpen) {
+                    drawer.style.height = '240px';
+                    body.classList.remove('hidden');
+                } else {
+                    drawer.style.height = '36px';
+                    body.classList.add('hidden');
+                }
+                document.getElementById('ui-drawer-caret').textContent = drawerOpen
+                    ? (currentLang === 'bg' ? '▼ ПРИБЕРИ' : '▼ COLLAPSE')
+                    : (currentLang === 'bg' ? '▲ РАЗГЪНИ' : '▲ EXPAND');
+                setTimeout(function () { map.invalidateSize(); }, 260);
+            });
+
+            ['toggleDistricts', 'toggleLandmarks', 'toggleLabs', 'toggleAnomalies', 'toggleMetro', 'toggleMetroStations'].forEach(function (id) {
+                document.getElementById(id).addEventListener('change', syncLayerVisibility);
+            });
+
+            document.getElementById('downloadMapBtn').addEventListener('click', function () {
+                try {
+                    var htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+                    var blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'sofia_zone_pda_map.html';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                } catch (err) {
+                    if (mapErrorBanner && mapErrorText) {
+                        mapErrorText.textContent = 'Download failed: ' + err.message;
+                        mapErrorBanner.classList.remove('hidden');
+                    }
+                }
+            });
+
+            // ---------------------------------------------------------
+            // BOOTSTRAP
+            // ---------------------------------------------------------
+            updateUI();
+        });
+    </script>
+</body>
+</html>
